@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Scam Detection MVP</title>
+
+<style>
+:root {
+  --bg: #020617;
+  --card: #020617;
+  --green: #22c55e;
+  --red: #ef4444;
+  --yellow: #facc15;
+  --border: #1e293b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, Arial, sans-serif;
+  background: radial-gradient(circle at top, #020617, #000);
+  color: white;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 60px rgba(0,0,0,.8);
+  display: none;
+}
+
+.card.active { display: block; }
+
+h2 { text-align: center; margin-bottom: 8px; }
+p { text-align: center; font-size: 0.9rem; color: #cbd5f5; }
+input {
+  width: 100%;
+  padding: 14px;
+  margin-top: 14px;
+  border-radius: 12px;
+  border: none;
+  font-size: 1rem;
+}
+button {
+  width: 100%;
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 12px;
+  border: none;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--green), #16a34a);
+  color: black;
+}
+button.secondary { background: #1e293b; color: white; }
+
+.meter { height: 10px; background: #1e293b; border-radius: 6px; margin-top: 16px; overflow: hidden; }
+.meter-fill { height: 100%; width: 0%; transition: width .4s ease; }
+.result { margin-top: 18px; font-size: 0.9rem; }
+.safe { color: var(--green); }
+.warning { color: var(--yellow); }
+.danger { color: var(--red); }
+ul { text-align: left; margin-top: 10px; padding-left: 18px; font-size: 0.85rem; }
+.permission-box { text-align: left; font-size: 0.85rem; margin-top: 12px; }
+.permission-box label { display: flex; gap: 8px; margin-bottom: 10px; }
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN SCREEN -->
+<div class="card active" id="login">
+  <h2>🔐 Login</h2>
+  <p>Access AI Scam Protection</p>
+
+  <input id="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password">
+
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- PERMISSION SCREEN -->
+<div class="card" id="permission">
+  <h2>🛡️ Permissions</h2>
+  <p>We need your consent to protect you</p>
+
+  <div class="permission-box">
+    <label><input type="checkbox" id="p1"> Scan links for scam patterns</label>
+    <label><input type="checkbox" id="p2"> Warn before phishing sites</label>
+    <label><input type="checkbox" id="p3"> Improve detection using AI</label>
+  </div>
+
+  <button onclick="grantPermission()">Allow & Continue</button>
+</div>
+
+<!-- HOME / SCANNER SCREEN -->
+<div class="card" id="home">
+  <h2>🛡️ Scam Link Scanner</h2>
+  <p>Paste link before clicking or downloading</p>
+
+  <input id="linkInput" placeholder="https://example.com">
+  <button onclick="scanLink()">Scan Link</button>
+
+  <div class="meter">
+    <div id="meterFill" class="meter-fill"></div>
+  </div>
+
+  <div id="result" class="result"></div>
+
+  <button class="secondary" onclick="logout()">Logout</button>
+</div>
+
+<script>
+// Show card by ID
+function show(id){
+  document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+// LOGIN
+function login(){
+  const email = document.getElementById("email").value;
+  const pass = document.getElementById("password").value;
+
+  if(!email || !pass){ alert("Please enter email and password"); return; }
+  show("permission");
+}
+
+// PERMISSION
+function grantPermission(){
+  if(!p1.checked || !p2.checked || !p3.checked){ alert("All permissions are required"); return; }
+  show("home");
+}
+
+// LOGOUT
+function logout(){ show("login"); }
+
+// URL VALIDATION
+function isValidURL(url){
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch { return false; }
+}
+
+// SCAN LINK
+function scanLink(){
+  let link = document.getElementById("linkInput").value.trim();
+  const result = document.getElementById("result");
+  const meter = document.getElementById("meterFill");
+
+  meter.style.width = "0%";
+
+  if(!link){ result.textContent = "Please paste a link."; return; }
+
+  if(!isValidURL(link)){
+    result.innerHTML = `<div class="warning">⚠ Invalid URL<br>Please enter a valid URL starting with http:// or https://</div>`;
+    return;
+  }
+
+  // Risk scoring
+  let score = 0;
+  let reasons = [];
+  const l = link.toLowerCase();
+
+  ["free","win","verify","bank","login","claim","reward"].forEach(k=>{
+    if(l.includes(k)){ score+=10; reasons.push(`Contains "${k}"`);}
+  });
+
+  if(/https?:\/\/\d+\.\d+\.\d+\.\d+/.test(l)){ score+=25; reasons.push("IP-based URL"); }
+
+  score = Math.min(score, 100);
+  meter.style.width = score+"%";
+  meter.style.background = score>=70?"var(--red)":score>=40?"var(--yellow)":"var(--green)";
+
+  // Display result
+  if(score >= 70){
+    result.innerHTML = `<div class="danger">⚠ High Risk (${score}%)</div><ul>${reasons.map(r=>`<li>${r}</li>`).join("")}</ul>`;
+  }else if(score >= 40){
+    result.innerHTML = `<div class="warning">⚠ Suspicious (${score}%)</div><ul>${reasons.map(r=>`<li>${r}</li>`).join("")}</ul>`;
+  }else{
+    result.innerHTML = `<div class="safe">✅ Safe (${score}%)</div>`;
+  }
+}
+</script>
+</body>
+</html>
